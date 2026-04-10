@@ -1,0 +1,19 @@
+services:
+  recipe-reco-frontend:
+    container_name: recipe-reco-frontend
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_LLM_API_BASE: ${VITE_LLM_API_BASE}
+    env_file:
+      - .env
+    ports:
+      - "5174:80"
+    networks:
+      - kitchenlist-dev-net
+    restart: unless-stopped
+
+networks:
+  kitchenlist-dev-net:
+    external: true
