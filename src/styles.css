@@ -244,3 +244,82 @@ pre {
 .bottomNav a.active {
   color: #0f766e;
 }
+
+.modeTabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.modeTabs button {
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modeTabs button.active {
+  background: #fff;
+  color: #0f766e;
+}
+
+.hybridHint {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+
+.hybridHint code {
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.textIn {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.hybridResult h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.compactList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.signalTag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b45309;
+  background: #fffbeb;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+.retrievalNotes {
+  font-size: 13px;
+  color: #334155;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 8px 0 0;
+}

@@ -13,6 +13,44 @@ type RecipeResult = {
 const LLM_API_BASE =
   (import.meta.env.VITE_LLM_API_BASE as string | undefined) || "/ollama-llm-api";
 
+const RECIPE_API_BASE =
+  (import.meta.env.VITE_RECIPE_API_BASE as string | undefined) || "";
+
+type HybridRecoResponse = {
+  user_id: string;
+  query: string | null;
+  embedding_model: string | null;
+  used_recipe_vector: boolean;
+  used_ingredient_vector: boolean;
+  priority_pantry: Array<{
+    name: string;
+    signal: string;
+    quantity?: number | null;
+    unit?: string | null;
+    expiry_date?: string | null;
+    vector_score?: number | null;
+  }>;
+  vector_recipes: Array<{
+    recipe_id: string;
+    title: string;
+    vector_score?: number | null;
+    ingredient_preview: string[];
+  }>;
+  keyword_fallback_recipes: Array<{
+    recipe_id: string;
+    title: string;
+    ingredient_preview: string[];
+  }>;
+  suggested_ingredients: Array<Record<string, unknown>>;
+  meal_ideas: string[];
+  recommended_recipes: Array<{
+    title: string;
+    reason: string;
+    uses_priority_pantry: boolean;
+  }>;
+  retrieval_notes: string;
+};
+
 const DEFAULT_PROMPT = `너는 한국 가정식 요리 코치야.
 아래 재료를 바탕으로 1인분 기준 레시피를 제안해줘.
 
@@ -152,6 +190,7 @@ function parseRecipeText(text: string): RecipeResult {
 }
 
 export default function App() {
+  const [mode, setMode] = useState<"ollama" | "hybrid">("hybrid");
   const [ingredients, setIngredients] = useState("양파, 달걀, 대파, 간장, 밥");
   const [extraRequest, setExtraRequest] = useState("매운맛은 약하게, 15분 내 조리");
   const [loading, setLoading] = useState(false);
@@ -160,7 +199,51 @@ export default function App() {
   const [lastRequestedAt, setLastRequestedAt] = useState<string>("");
   const model = "llama3.1";
 
+  const [userId, setUserId] = useState("");
+  const [ragQuery, setRagQuery] = useState("유통기한 임박·남은 재료 위주로 저녁 메뉴 추천");
+  const [hybridLoading, setHybridLoading] = useState(false);
+  const [hybridError, setHybridError] = useState<string | null>(null);
+  const [hybridResult, setHybridResult] = useState<HybridRecoResponse | null>(null);
+  const [hybridRequestedAt, setHybridRequestedAt] = useState<string>("");
+
   const parsed = useMemo(() => parseRecipeText(answer), [answer]);
+
+  const onHybridSubmit = async () => {
+    if (!userId.trim()) {
+      setHybridError("회원 ID(userId)를 입력해 주세요. (Mongo 식재료 문서와 동일)");
+      return;
+    }
+    setHybridLoading(true);
+    setHybridError(null);
+    setHybridResult(null);
+    setHybridRequestedAt(new Date().toLocaleTimeString("ko-KR"));
+    try {
+      const res = await fetch(
+        `${RECIPE_API_BASE}/api/v1/recipes/rag/hybrid-recommend`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: userId.trim(),
+            query: ragQuery.trim() || null,
+            max_vector_recipes: 12,
+            max_priority_pantry: 24
+          })
+        }
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`API ${res.status}: ${text}`);
+      }
+      const data = (await res.json()) as HybridRecoResponse;
+      setHybridResult(data);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "알 수 없는 오류";
+      setHybridError(message);
+    } finally {
+      setHybridLoading(false);
+    }
+  };
 
   const onSubmit = async () => {
     if (!ingredients.trim()) {
@@ -220,9 +303,155 @@ ${extraRequest || "없음"}`;
         </div>
         <h1>오늘의 추천 레시피</h1>
         <p>보유 재료를 기반으로 개인 맞춤 요리 아이디어를 추천합니다.</p>
+        <div className="modeTabs" role="tablist">
+          <button
+            type="button"
+            className={mode === "hybrid" ? "active" : ""}
+            onClick={() => setMode("hybrid")}
+          >
+            하이브리드 RAG
+          </button>
+          <button
+            type="button"
+            className={mode === "ollama" ? "active" : ""}
+            onClick={() => setMode("ollama")}
+          >
+            로컬 LLM
+          </button>
+        </div>
       </header>
 
       <main className="content">
+        {mode === "hybrid" && (
+          <>
+            <section className="card">
+              <div className="miniInfo">
+                <span>Atlas 벡터 + 우선 식재료 + LLM</span>
+                <span>요청: {hybridRequestedAt || "-"}</span>
+              </div>
+              <p className="hybridHint">
+                recipe-service의 Mongo Atlas 벡터 인덱스와 식재료 필터(유통기한
+                임박·다량 보유)를 합친 추천입니다. 로컬 개발 시 Vite가{" "}
+                <code>/api</code>를 8001로 넘깁니다.
+              </p>
+              <label>회원 ID (Mongo userId)</label>
+              <input
+                className="textIn"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                placeholder="예: 507f1f77bcf86cd799439011"
+              />
+              <label>요청 문장</label>
+              <textarea
+                value={ragQuery}
+                onChange={(e) => setRagQuery(e.target.value)}
+                placeholder="취향·상황"
+              />
+              <button type="button" disabled={hybridLoading} onClick={onHybridSubmit}>
+                {hybridLoading ? "추천 중..." : "하이브리드 추천 받기"}
+              </button>
+              {hybridError && <p className="error">{hybridError}</p>}
+            </section>
+
+            {hybridResult && (
+              <section className="card result hybridResult">
+                <div className="chips">
+                  <span>
+                    레시피 벡터:{" "}
+                    {hybridResult.used_recipe_vector ? "사용" : "폴백/미사용"}
+                  </span>
+                  <span>
+                    식재료 벡터:{" "}
+                    {hybridResult.used_ingredient_vector ? "사용" : "폴백/미사용"}
+                  </span>
+                  {hybridResult.embedding_model && (
+                    <span>임베딩: {hybridResult.embedding_model}</span>
+                  )}
+                </div>
+                <p className="retrievalNotes">{hybridResult.retrieval_notes}</p>
+
+                <h3>우선 소비 식재료</h3>
+                <ul className="compactList">
+                  {hybridResult.priority_pantry.length === 0 ? (
+                    <li className="mutedTip">조건에 맞는 항목 없음</li>
+                  ) : (
+                    hybridResult.priority_pantry.map((p) => (
+                      <li key={`${p.name}-${p.signal}`}>
+                        <strong>{p.name}</strong>{" "}
+                        <span className="signalTag">{p.signal}</span>
+                        {p.quantity != null && (
+                          <span className="mutedTip">
+                            {" "}
+                            {p.quantity}
+                            {p.unit || ""}
+                          </span>
+                        )}
+                        {p.expiry_date && (
+                          <span className="mutedTip"> 유통 {p.expiry_date}</span>
+                        )}
+                      </li>
+                    ))
+                  )}
+                </ul>
+
+                <h3>벡터 검색 레시피</h3>
+                <ul className="compactList">
+                  {hybridResult.vector_recipes.length === 0 ? (
+                    <li className="mutedTip">없음 (키워드 폴백 참고)</li>
+                  ) : (
+                    hybridResult.vector_recipes.map((r) => (
+                      <li key={r.recipe_id}>
+                        {r.title}
+                        {r.vector_score != null && (
+                          <span className="mutedTip"> · {r.vector_score.toFixed(4)}</span>
+                        )}
+                      </li>
+                    ))
+                  )}
+                </ul>
+
+                <h3>키워드 폴백 레시피</h3>
+                <ul className="compactList">
+                  {hybridResult.keyword_fallback_recipes.length === 0 ? (
+                    <li className="mutedTip">없음</li>
+                  ) : (
+                    hybridResult.keyword_fallback_recipes.map((r) => (
+                      <li key={r.recipe_id}>{r.title}</li>
+                    ))
+                  )}
+                </ul>
+
+                <h3>추천 메뉴 (LLM)</h3>
+                <ul className="compactList">
+                  {hybridResult.recommended_recipes.map((r, i) => (
+                    <li key={`${r.title}-${i}`}>
+                      <strong>{r.title}</strong> — {r.reason}
+                    </li>
+                  ))}
+                </ul>
+
+                <h3>메뉴 아이디어</h3>
+                <ul className="compactList">
+                  {hybridResult.meal_ideas.map((m, i) => (
+                    <li key={`${i}-${m.slice(0, 12)}`}>{m}</li>
+                  ))}
+                </ul>
+
+                <h3>보완 재료 제안</h3>
+                <ul className="compactList">
+                  {hybridResult.suggested_ingredients.map((s, i) => (
+                    <li key={i}>
+                      {String(s.name ?? "")}{" "}
+                      <span className="mutedTip">{String(s.reason ?? "")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+
+        {mode === "ollama" && (
         <section className="card">
           <div className="miniInfo">
             <span>모델: {model}</span>
@@ -249,8 +478,9 @@ ${extraRequest || "없음"}`;
 
           {error && <p className="error">{error}</p>}
         </section>
+        )}
 
-        {answer && (
+        {mode === "ollama" && answer && (
           <section className="card result">
             <h2>{parsed.dishName}</h2>
             <div className="chips">
