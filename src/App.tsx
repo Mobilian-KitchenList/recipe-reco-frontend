@@ -527,7 +527,9 @@ ${extraRequest || "없음"}`;
       <footer className="bottomNav">
         <a href="/home/">홈</a>
         <a href="/receipt/">영수증</a>
-        <a href="/recipe/" className="active">레시피</a>
+        <a href={import.meta.env.BASE_URL} className="active">
+          레시피
+        </a>
       </footer>
     </div>
   );
