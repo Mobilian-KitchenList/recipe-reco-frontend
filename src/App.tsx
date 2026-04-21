@@ -332,7 +332,7 @@ ${extraRequest || "없음"}`;
               <p className="hybridHint">
                 recipe-service의 Mongo Atlas 벡터 인덱스와 식재료 필터(유통기한
                 임박·다량 보유)를 합친 추천입니다. 로컬 개발 시 Vite가{" "}
-                <code>/api</code>를 8001로 넘깁니다.
+                <code>/api</code>를 8002(도커 recipe)로 넘깁니다.
               </p>
               <label>회원 ID (Mongo userId)</label>
               <input
