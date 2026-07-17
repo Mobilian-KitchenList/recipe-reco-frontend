@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import CommunityPanel from "./CommunityPanel";
 
 type RecipeResult = {
   dishName: string;
@@ -190,7 +191,7 @@ function parseRecipeText(text: string): RecipeResult {
 }
 
 export default function App() {
-  const [mode, setMode] = useState<"ollama" | "hybrid">("hybrid");
+  const [mode, setMode] = useState<"ollama" | "hybrid" | "community">("hybrid");
   const [ingredients, setIngredients] = useState("양파, 달걀, 대파, 간장, 밥");
   const [extraRequest, setExtraRequest] = useState("매운맛은 약하게, 15분 내 조리");
   const [loading, setLoading] = useState(false);
@@ -318,10 +319,18 @@ ${extraRequest || "없음"}`;
           >
             로컬 LLM
           </button>
+          <button
+            type="button"
+            className={mode === "community" ? "active" : ""}
+            onClick={() => setMode("community")}
+          >
+            레시피 광장
+          </button>
         </div>
       </header>
 
       <main className="content">
+        {mode === "community" && <CommunityPanel apiBase={RECIPE_API_BASE} userId={userId} setUserId={setUserId} />}
         {mode === "hybrid" && (
           <>
             <section className="card">
