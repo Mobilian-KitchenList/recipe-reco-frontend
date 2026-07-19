@@ -3,10 +3,25 @@
 .communityTabs button { margin: 0; padding: 9px 4px; background: #e2e8f0; color: #334155; font-size: 12px; }
 .communityTabs button.active { background: #0f766e; color: #fff; }
 .communityMessage { margin: 0; padding: 9px; border-radius: 8px; background: #ecfeff; color: #155e75; font-size: 13px; }
+.creatorProfile { display: grid; gap: 7px; padding: 12px; border: 1px solid #a7f3d0; border-radius: 12px; background: linear-gradient(135deg, #ecfdf5, #f0fdfa); }
+.creatorLevel { display: flex; align-items: center; gap: 10px; }
+.creatorLevel > strong { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #0f766e; color: #fff; font-size: 16px; }
+.creatorLevel > div { display: grid; gap: 2px; }
+.creatorLevel b { color: #134e4a; font-size: 15px; }
+.creatorLevel span { color: #0f766e; font-size: 12px; }
+.creatorProfile p { margin: 0; color: #475569; font-size: 11px; }
+.levelProgress { overflow: hidden; height: 7px; border-radius: 999px; background: #ccfbf1; }
+.levelProgress > div { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #14b8a6, #f59e0b); }
+.titleChips { display: flex; flex-wrap: wrap; gap: 5px; }
+.titleChips span { padding: 4px 7px; border-radius: 999px; background: #fff; color: #7c2d12; font-size: 11px; box-shadow: 0 1px 3px #0001; }
+.titleChips small { color: #94a3b8; }
 .recipeCommunityCard { overflow: hidden; }
 .recipeCommunityCard h2, .uploadForm h2, .readinessCard h2 { margin: 10px 0 6px; font-size: 19px; }
 .recipeCommunityCard p, .interestCard p { color: #64748b; font-size: 13px; margin: 4px 0 10px; }
 .recipeCover { width: calc(100% + 28px); height: 190px; margin: -14px -14px 0; object-fit: cover; background: #f1f5f9; }
+.authorBadge { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 10px; color: #475569; font-size: 11px; }
+.authorBadge span { padding: 3px 6px; border-radius: 6px; background: #0f766e; color: #fff; font-weight: 800; }
+.authorBadge em { padding: 3px 6px; border-radius: 999px; background: #fff7ed; color: #9a3412; font-style: normal; }
 .recipeMeta { display: flex; gap: 8px; margin-bottom: 10px; }
 .recipeMeta span { border-radius: 999px; background: #f1f5f9; color: #475569; padding: 4px 8px; font-size: 12px; }
 .reactionRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

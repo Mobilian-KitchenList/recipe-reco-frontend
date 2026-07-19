@@ -19,6 +19,34 @@ type Recipe = {
   interest_count?: number;
   viewer_liked?: boolean;
   viewer_interested?: boolean;
+  cuisine?: string;
+  author?: {
+    nickname?: string;
+    creator_profile?: CreatorProfile;
+  };
+};
+
+type CategoryProgress = {
+  cuisine: string;
+  recipe_count: number;
+  title?: string;
+  title_level: number;
+  next_title_at?: number;
+};
+
+type CreatorProfile = {
+  user_id: string;
+  nickname?: string;
+  level: number;
+  tier_name?: string;
+  xp: number;
+  next_level_xp?: number;
+  progress_percent: number;
+  total_published_recipes: number;
+  distinct_category_count: number;
+  primary_title?: string;
+  earned_titles: string[];
+  category_progress: CategoryProgress[];
 };
 
 type Availability = {
@@ -50,6 +78,8 @@ const UNIT_OPTIONS = [
   ["serving", "인분"], ["bowl", "공기"], ["slice", "장"], ["can", "캔"]
 ];
 
+const CUISINE_OPTIONS = ["한식", "양식", "중식", "일식", "동남아", "베이킹·디저트", "음료", "기타"];
+
 const statusLabel: Record<Availability["status"], string> = {
   enough: "보유 충분",
   insufficient: "수량 부족",
@@ -68,12 +98,14 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
   const [message, setMessage] = useState("");
   const [commentRecipeId, setCommentRecipeId] = useState<string | null>(null);
   const [comment, setComment] = useState("");
+  const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [cover, setCover] = useState("");
   const [minutes, setMinutes] = useState("30");
   const [servings, setServings] = useState("2");
+  const [cuisine, setCuisine] = useState("한식");
   const [ingredients, setIngredients] = useState<IngredientDraft[]>([
     { name: "", quantity: "", unit: "g", optional: false }
   ]);
@@ -109,10 +141,27 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
     setInterests(data.items);
   };
 
+  const loadCreatorProfile = async () => {
+    if (!userId.trim()) {
+      setCreatorProfile(null);
+      return;
+    }
+    const res = await fetch(`${apiBase}/api/v1/recipes/me/creator-profile`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`요리사 프로필 조회 실패 (${res.status})`);
+    setCreatorProfile(await res.json() as CreatorProfile);
+  };
+
   useEffect(() => {
     if (tab === "browse") loadRecipes().catch((e: Error) => setMessage(e.message));
     if (tab === "interests" && userId.trim()) loadInterests().catch((e: Error) => setMessage(e.message));
   }, [tab]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadCreatorProfile().catch((e: Error) => setMessage(e.message));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [userId]);
 
   const toggleInteraction = async (recipe: Recipe, kind: "likes" | "interests") => {
     if (!requireUser()) return;
@@ -190,7 +239,7 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
     try {
       const payload = {
         title, description, servings: Number(servings), cooking_time_minutes: Number(minutes),
-        difficulty: "중", cover_image_url: cover, tags: ["회원레시피"], publish: true,
+        difficulty: "중", cuisine, cover_image_url: cover, tags: ["회원레시피"], publish: true,
         ingredients: ingredients.map((item) => ({ ...item, quantity: Number(item.quantity) })),
         steps: steps.map((step, index) => ({ step_number: index + 1, instruction: step.instruction, images: [step.image] }))
       };
@@ -200,6 +249,7 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
       if (!res.ok) throw new Error(`레시피 등록 실패 (${res.status}): ${await res.text()}`);
       const created = await res.json() as Recipe;
       setMessage(`“${created.title}” 레시피를 등록했습니다.`);
+      await loadCreatorProfile();
       setTitle(""); setDescription(""); setCover("");
       setIngredients([{ name: "", quantity: "", unit: "g", optional: false }]);
       setSteps([{ instruction: "", image: "" }]);
@@ -219,14 +269,21 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
           <button className={tab === "interests" ? "active" : ""} onClick={() => setTab("interests")}>관심 레시피</button>
           <button className={tab === "upload" ? "active" : ""} onClick={() => setTab("upload")}>레시피 등록</button>
         </div>
+        {creatorProfile && <div className="creatorProfile">
+          <div className="creatorLevel"><strong>Lv.{creatorProfile.level}</strong><div><b>{creatorProfile.tier_name || "첫 티어 준비 중"}</b><span>{creatorProfile.primary_title || "첫 칭호에 도전해 보세요"}</span></div></div>
+          <div className="levelProgress"><div style={{ width: `${creatorProfile.progress_percent}%` }} /></div>
+          <p>공개 레시피 {creatorProfile.total_published_recipes}개 · 요리 분야 {creatorProfile.distinct_category_count}개 · {creatorProfile.xp} XP{creatorProfile.next_level_xp ? ` / ${creatorProfile.next_level_xp} XP` : " · 최고 레벨"}</p>
+          {creatorProfile.category_progress.some((item) => item.title) && <div className="titleChips">{creatorProfile.category_progress.filter((item) => item.title).map((item) => <span key={item.cuisine}>{item.title} <small>{item.recipe_count}</small></span>)}</div>}
+        </div>}
         {message && <p className="communityMessage">{message}</p>}
       </section>
 
       {tab === "browse" && recipes.map((recipe) => (
         <article className="card recipeCommunityCard" key={recipe.id}>
           {recipe.image_url && <img src={recipe.image_url} alt="" className="recipeCover" />}
+          {recipe.author?.creator_profile && <div className="authorBadge"><span>Lv.{recipe.author.creator_profile.level}</span><b>{recipe.author.creator_profile.tier_name || "티어 준비 중"}</b>{recipe.author.creator_profile.primary_title && <em>{recipe.author.creator_profile.primary_title}</em>}</div>}
           <h2>{recipe.title}</h2><p>{recipe.description}</p>
-          <div className="recipeMeta"><span>{recipe.cooking_time || "시간 미등록"}</span><span>난이도 {recipe.difficulty || "-"}</span></div>
+          <div className="recipeMeta"><span>{recipe.cuisine || "기타"}</span><span>{recipe.cooking_time || "시간 미등록"}</span><span>난이도 {recipe.difficulty || "-"}</span></div>
           <div className="reactionRow">
             <button className={recipe.viewer_liked ? "active" : ""} onClick={() => toggleInteraction(recipe, "likes").catch((e: Error) => setMessage(e.message))}>♥ {recipe.like_count || 0}</button>
             <button onClick={() => setCommentRecipeId(recipe.id)}>댓글 {recipe.comment_count || 0}</button>
@@ -250,6 +307,7 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
         <h2>내 레시피 등록</h2>
         <label>레시피명</label><input value={title} onChange={(e) => setTitle(e.target.value)} />
         <label>소개</label><textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+        <label>요리 카테고리</label><select value={cuisine} onChange={(e) => setCuisine(e.target.value)}>{CUISINE_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select>
         <label>대표 사진</label><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadImage(file, setCover).catch((err: Error) => setMessage(err.message)); }} />
         {cover && <img src={cover} alt="대표 사진 미리보기" className="uploadPreview" />}
         <input value={cover} onChange={(e) => setCover(e.target.value)} placeholder="업로드된 대표 사진 URL" />
