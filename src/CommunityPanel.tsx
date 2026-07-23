@@ -371,7 +371,10 @@ export default function CommunityPanel({ apiBase, userId, setUserId }: Props) {
           <ul className="detailIngredientList">
             {(selectedRecipe.ingredients || []).map((item, index) => <li key={`${item.name}-${index}`}>
               <div><strong>{item.name}</strong>{item.optional && <small>선택</small>}</div>
-              <span>{item.amount || (item.quantity != null ? `${item.quantity}${item.unit || ""}` : "적당량")}</span>
+              <span>
+                {item.amount || (item.quantity != null ? `${item.quantity}${item.unit || ""}` : "적당량")}
+                {item.note && ` (${item.note})`}
+              </span>
             </li>)}
           </ul>
         </section>
